@@ -38,7 +38,7 @@ resource "aws_vpc_endpoint" "s3" {
       Resource  = "*"
       Condition = {
         StringEquals = {
-          "aws:PrincipalAccount" = data.aws_caller_identity.current.account_id
+          "aws:ResourceAccount" = data.aws_caller_identity.current.account_id
         }
       }
     }]
