@@ -13,6 +13,11 @@ variable "vpc_endpoints_security_group_id" {
   type        = string
 }
 
+variable "s3_prefix_list_id" {
+  description = "Prefix list ID of the S3 gateway endpoint, so the instance SG can allow egress to it (gateway endpoints have no security group of their own)"
+  type        = string
+}
+
 variable "instance_type" {
   description = "EC2 instance type"
   type        = string

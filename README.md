@@ -39,10 +39,13 @@ flowchart TB
 This isn't a cost shortcut dressed up as a feature. Private subnets get
 **zero egress path to the internet** — there's no NAT gateway and no
 default route in their route tables at all. Even if something in the
-private tier were compromised, there's nowhere for it to reach out to.
+private tier were compromised, there's no route out to the public internet
+or to any AWS account other than this one.
 
 Anything the instance needs from AWS (SSM control channel, S3) goes over
-VPC endpoints instead, which stay entirely inside AWS's network.
+VPC endpoints instead, which stay entirely inside AWS's network. The S3
+endpoint carries an account-scoped policy, so even that path can't be used
+to reach buckets outside this AWS account.
 
 ## Why SSM instead of SSH
 
@@ -50,6 +53,16 @@ The EC2 instance has no key pair, no public IP, and no inbound security
 group rules — port 22 doesn't exist here. Access is entirely through AWS
 Systems Manager Session Manager: IAM-authenticated, logged to CloudTrail,
 no keys to leak or rotate.
+
+## Prerequisites
+
+- Terraform >= 1.7.0
+- AWS CLI configured with credentials that can create VPCs, EC2 instances,
+  IAM roles, S3 buckets, and DynamoDB tables
+- The [Session Manager plugin for the AWS CLI](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html) —
+  without it, `aws ssm start-session` fails with a plugin-not-found error.
+  This is the most common stumbling block for this exact workflow, so
+  install it before you get to the "Reaching the instance" step below.
 
 ## One-time manual setup (state backend)
 
@@ -95,6 +108,19 @@ No SSH. Instead:
 
 ```bash
 aws ssm start-session --target "$(terraform output -raw instance_id)"
+```
+
+## Cleanup
+
+This stack is not free to leave running. The 3 interface VPC endpoints
+(ssm, ssmmessages, ec2messages), each deployed across 2 AZs, run
+continuously (~$45-50/month in eu-central-1 before data processing charges)
+whether or not the instance is ever used. Destroy the stack once you're
+done evaluating it:
+
+```bash
+cd envs/dev
+terraform destroy
 ```
 
 ## Repo layout

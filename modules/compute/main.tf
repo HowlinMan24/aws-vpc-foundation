@@ -4,7 +4,12 @@ data "aws_ami" "al2023" {
 
   filter {
     name   = "name"
-    values = ["al2023-ami-*-x86_64"]
+    values = ["al2023-ami-2023.*-kernel-6.1-x86_64"]
+  }
+
+  filter {
+    name   = "state"
+    values = ["available"]
   }
 }
 
@@ -45,6 +50,15 @@ resource "aws_security_group" "instance" {
     to_port         = 443
     protocol        = "tcp"
     security_groups = [var.vpc_endpoints_security_group_id]
+  }
+
+  # Gateway endpoints (S3) have no security group of their own; traffic to
+  # them is matched via the service's managed prefix list instead.
+  egress {
+    from_port       = 443
+    to_port         = 443
+    protocol        = "tcp"
+    prefix_list_ids = [var.s3_prefix_list_id]
   }
 
   tags = merge(var.tags, { Name = "${var.name_prefix}-instance-sg" })
